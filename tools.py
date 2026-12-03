@@ -1,6 +1,11 @@
 """Sandboxed file-calling tools for the local LangChain + Ollama agent."""
 
+from datetime import datetime
+import html
 from pathlib import Path
+import re
+import urllib.parse
+import urllib.request
 from langchain_core.tools import tool
 
 # All file operations are restricted to this directory.
@@ -113,4 +118,54 @@ def delete_file(file_path: str) -> str:
     return f"Deleted {file_path}."
 
 
-FILE_TOOLS = [list_files, read_file, write_file, search_files, delete_file]
+@tool
+def get_current_time() -> str:
+    """Return the current local date and time."""
+    return datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S %Z")
+
+
+@tool
+def web_search(query: str, max_results: int = 5) -> str:
+    """Search the web using DuckDuckGo and return top results.
+
+    Args:
+        query: Search query string.
+        max_results: Maximum number of results to return (default: 5).
+    """
+    url = "https://html.duckduckgo.com/html/?" + urllib.parse.urlencode({"q": query})
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        page = resp.read().decode("utf-8", errors="replace")
+
+    links = re.findall(
+        r'<a[^>]*class="result__a"[^>]*href="([^"]+)"[^>]*>(.*?)</a>',
+        page,
+        flags=re.DOTALL,
+    )
+    snippets = re.findall(
+        r'<a[^>]*class="result__snippet"[^>]*>(.*?)</a>',
+        page,
+        flags=re.DOTALL,
+    )
+    if not links:
+        return f"No web results found for '{query}'."
+
+    lines = []
+    for i, (href, raw_title) in enumerate(links[:max_results], start=1):
+        title = html.unescape(re.sub(r"<[^>]+>", "", raw_title)).strip()
+        snippet = ""
+        if i - 1 < len(snippets):
+            snippet = html.unescape(re.sub(r"<[^>]+>", "", snippets[i - 1])).strip()
+        lines.append(f"{i}. {title}\n   URL: {href}\n   {snippet}")
+    return "\n\n".join(lines)
+
+
+FILE_TOOLS = [
+    list_files,
+    read_file,
+    write_file,
+    search_files,
+    delete_file,
+    get_current_time,
+    web_search,
+]
