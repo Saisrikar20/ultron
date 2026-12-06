@@ -160,6 +160,102 @@ def web_search(query: str, max_results: int = 5) -> str:
     return "\n\n".join(lines)
 
 
+@tool
+def ultron(app_name: str, args: str = "") -> str:
+    """Launch or call a local application by name or executable path (e.g., 'notepad', 'calc', 'code')."""
+    import shlex
+    import shutil
+    import subprocess
+
+    target = app_name.strip()
+    if not target:
+        return "Error: app_name cannot be empty."
+
+    exe = shutil.which(target)
+    if exe is None and Path(target).exists():
+        exe = str(Path(target).resolve())
+
+    try:
+        if exe:
+            cmd = [exe, *shlex.split(args)] if args.strip() else [exe]
+            proc = subprocess.Popen(cmd)
+            return f"Launched '{target}' (PID {proc.pid})."
+        if not args.strip():
+            os.startfile(target)  # type: ignore[attr-defined]
+            return f"Opened '{target}'."
+        return f"Error: Application '{target}' not found on PATH."
+    except Exception as exc:
+        return f"Error launching '{target}': {exc}"
+
+
+@tool
+def capture_screen(filename: str = "screenshot.png") -> str:
+    """Capture the current screen and save it inside the workspace."""
+    from PIL import ImageGrab
+
+    target = _resolve_safe_path(filename)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    img = ImageGrab.grab()
+    img.save(target)
+    return f"Saved screenshot to {target}"
+
+
+@tool
+def get_clipboard() -> str:
+    """Read the current text from the Windows clipboard."""
+    import subprocess
+
+    res = subprocess.run(
+        ["powershell", "-NoProfile", "-Command", "Get-Clipboard"],
+        capture_output=True,
+        text=True,
+        timeout=5,
+    )
+    if res.returncode != 0:
+        return f"Error reading clipboard: {res.stderr.strip()}"
+    return res.stdout.strip() or "(clipboard is empty)"
+
+
+@tool
+def set_clipboard(text: str) -> str:
+    """Copy text to the Windows clipboard."""
+    import subprocess
+
+    res = subprocess.run(
+        ["powershell", "-NoProfile", "-Command", "Set-Clipboard -Value $input"],
+        input=text,
+        capture_output=True,
+        text=True,
+        timeout=5,
+    )
+    if res.returncode != 0:
+        return f"Error writing clipboard: {res.stderr.strip()}"
+    return "Copied text to clipboard."
+
+
+@tool
+def run_command(command: str, timeout: int = 30) -> str:
+    """Run a shell command inside the workspace with a timeout."""
+    import subprocess
+
+    try:
+        res = subprocess.run(
+            command,
+            shell=True,
+            cwd=str(WORKSPACE_DIR),
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+        out = (res.stdout or "") + (res.stderr or "")
+        out = out.strip() or "(no output)"
+        return f"Exit code {res.returncode}:\n{out[:4000]}"
+    except subprocess.TimeoutExpired:
+        return f"Error: Command timed out after {timeout}s."
+    except Exception as exc:
+        return f"Error running command: {exc}"
+
+
 FILE_TOOLS = [
     list_files,
     read_file,
@@ -168,4 +264,9 @@ FILE_TOOLS = [
     delete_file,
     get_current_time,
     web_search,
+    ultron,
+    capture_screen,
+    get_clipboard,
+    set_clipboard,
+    run_command,
 ]

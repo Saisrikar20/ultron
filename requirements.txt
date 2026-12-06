@@ -3,3 +3,7 @@ langchain-ollama>=0.2.0
 langgraph>=0.2.0
 
 cactus-compute>=4.3.1
+langgraph-checkpoint-sqlite>=2.0.0
+pyttsx3>=2.90
+faster-whisper>=1.0.0
+sounddevice>=0.4.6
