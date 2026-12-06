@@ -7,3 +7,5 @@ langgraph-checkpoint-sqlite>=2.0.0
 pyttsx3>=2.90
 faster-whisper>=1.0.0
 sounddevice>=0.4.6
+edge-tts>=7.0.0
+playwright>=1.50.0
